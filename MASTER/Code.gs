@@ -6,6 +6,7 @@
  *   SPREADSHEET_ID : 参照するスプレッドシートID（必須）例: 17W0x2mFGkw4VF4U4xuRJqHr0mtPLcX0y6f8odfoZ-Zs
  *   SHEET_NAME     : 参照シート名（任意・既定: 工程表）
  *   APP_TITLE      : 画面タイトル（任意・既定: スプレッドシート名）
+ *   KPI_SHEET_NAME : KPI目標のシート名（任意・既定: KPIサマリ）
  *
  * ■ ファイル構成
  *   Code.gs / index.html（MASTER/index.html をそのまま「index」という名前で追加）
@@ -17,6 +18,7 @@
  */
 
 const DEFAULT_SHEET = '工程表';
+const DEFAULT_KPI_SHEET = 'KPIサマリ';   // KPI目標を読むシート（スクリプトプロパティ KPI_SHEET_NAME で変更可）
 const HEADER_ROW = 1;
 const MAX_FAIL = 10;          // この回数失敗すると一時ロック
 const LOCK_SEC = 10 * 60;     // ロック時間（秒）
@@ -66,6 +68,7 @@ function getData(password) {
 
     return {
       ok: true,
+      kpiTargets: readKpiTargets_(ss),
       title: prop_('APP_TITLE') || ss.getName(),
       headers: headers.filter(Boolean),
       rows: rows,
@@ -76,6 +79,25 @@ function getData(password) {
   } catch (e) {
     return err_('SERVER', 'データ取得に失敗しました: ' + (e && e.message ? e.message : e));
   }
+}
+
+/* ===== KPI目標（KPIサマリ の B列=KPI名 / C列=27年度目標）=====
+ * KPI名に含まれる語で判定：①-1→area、②-1→hongyo、②-2→sales（千円）、ユーザー獲得→users
+ * シートが無い・値が空の項目は返さない（画面側の既定値を使う） */
+function readKpiTargets_(ss) {
+  const out = {};
+  try {
+    const sh = ss.getSheetByName(prop_('KPI_SHEET_NAME') || DEFAULT_KPI_SHEET);
+    if (!sh) return out;
+    const v = sh.getRange(1, 2, Math.min(sh.getLastRow(), 30), 2).getValues();   // B:C
+    const rules = [['area', /①-1/], ['hongyo', /②-1/], ['sales', /②-2/], ['users', /ユーザー獲得/]];
+    v.forEach(([name, target]) => {
+      const n = String(name || ''), t = Number(target);
+      if (target === '' || target === null || isNaN(t)) return;
+      rules.forEach(([k, re]) => { if (out[k] == null && re.test(n)) out[k] = t; });
+    });
+  } catch (e) { /* 読めなくても本体の表示は続ける */ }
+  return out;
 }
 
 /* ===== 認証 ===== */
