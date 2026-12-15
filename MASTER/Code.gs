@@ -82,7 +82,7 @@ function getData(password) {
 }
 
 /* ===== KPI目標（KPIサマリ の B列=KPI名 / C列=27年度目標）=====
- * KPI名に含まれる語で判定：①-1→area、②-1→hongyo、②-2→sales（千円）、ユーザー獲得→users
+ * KPI名に含まれる語で判定：①-1→area、②-1→hongyo、②-2→sales（千円）、ユーザー獲得→users、記事掲載→pubs
  * シートが無い・値が空の項目は返さない（画面側の既定値を使う） */
 function readKpiTargets_(ss) {
   const out = {};
@@ -90,7 +90,7 @@ function readKpiTargets_(ss) {
     const sh = ss.getSheetByName(prop_('KPI_SHEET_NAME') || DEFAULT_KPI_SHEET);
     if (!sh) return out;
     const v = sh.getRange(1, 2, Math.min(sh.getLastRow(), 30), 2).getValues();   // B:C
-    const rules = [['area', /①-1/], ['hongyo', /②-1/], ['sales', /②-2/], ['users', /ユーザー獲得/]];
+    const rules = [['area', /①-1/], ['hongyo', /②-1/], ['sales', /②-2/], ['users', /ユーザー獲得/], ['pubs', /記事掲載/]];
     v.forEach(([name, target]) => {
       const n = String(name || ''), t = Number(target);
       if (target === '' || target === null || isNaN(t)) return;

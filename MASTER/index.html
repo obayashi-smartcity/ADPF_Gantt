@@ -53,10 +53,10 @@ a.txtbtn{text-decoration:none;display:inline-block}
 }
 
 /* ===== KPI band ===== */
-.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-bottom:1px solid var(--hair2)}
-.kpi{display:flex;align-items:center;gap:14px;padding:12px 18px;border-right:1px solid var(--hair);min-width:0}
+.kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border-bottom:1px solid var(--hair2)}
+.kpi{display:flex;align-items:center;gap:12px;padding:12px 16px;border-right:1px solid var(--hair);min-width:0}
 .kpi:last-child{border-right:0}
-.gauge{flex:0 0 110px;width:110px;height:62px;overflow:visible}
+.gauge{flex:0 0 96px;width:96px;height:54px;overflow:visible}
 .gauge path{fill:none;stroke-width:8;stroke-linecap:butt}
 .gauge .gt{stroke:var(--hair)}
 .gauge .ga{stroke:var(--ink)}
@@ -65,13 +65,14 @@ a.txtbtn{text-decoration:none;display:inline-block}
 .kx{min-width:0;flex:1}
 .kpi .kl{font-size:10px;font-weight:600;letter-spacing:.16em;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .kpi .kl b{color:var(--ink2);font-weight:700;letter-spacing:.08em;margin-right:6px}
-.kpi .kv2{display:flex;align-items:baseline;gap:6px;margin:4px 0 6px;font-feature-settings:"tnum";white-space:nowrap}
-.kpi .kn{font-size:26px;font-weight:800;line-height:1}
+.kpi .kv2{display:flex;align-items:baseline;gap:5px;margin:3px 0 3px;font-feature-settings:"tnum";white-space:nowrap}
+.kpi .kn{font-size:24px;font-weight:800;line-height:1}
 .kpi .ku{font-size:12px;font-weight:600;color:var(--ink2)}
 .kpi .kt{font-size:11px;color:var(--mute)}
 .kpi .ks{font-size:10.5px;color:var(--ink2);letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.6}
+.kpi .ks.kt2{color:var(--mute)}
 .kpi .ks .dot{display:inline-block;width:10px;height:4px;margin-right:6px;vertical-align:middle}
-@media (max-width:1180px){ .kpi{flex-direction:column;align-items:flex-start;gap:6px;padding:10px 12px} .gauge{width:96px;height:54px;flex-basis:auto} .kpi .kn{font-size:20px} }
+@media (max-width:1100px){ .kpi{flex-direction:column;align-items:flex-start;gap:6px;padding:10px 12px} .gauge{width:84px;height:47px;flex-basis:auto} .kpi .kn{font-size:20px} }
 @media (max-width:640px){ .kpi .kt,.kpi .ks{display:none} }
 
 /* ===== Owner chip ===== */
@@ -326,13 +327,14 @@ const ST_LABEL = { todo:'未着手', doing:'進行中', done:'完了', late:'遅
 const FIELDS = { wbs:'WBS', mark:'mark', category:'Category', area:'Area', customer:'Customer', task:['Task', 'タスク'],
   owner:['PIC', 'タスクオーナー'], start:['開始日', 'Start'], end:['終了日', 'End'], status:'Status', kpi:'KPI', note:['備考', 'Note'],
   amtT:['受託額目標(千円)', '受託額目標（千円）', '受託額目標'], amtA:['受託額実績(千円)', '受託額実績（千円）', '受託額実績'],
-  usrT:['ユーザー獲得目標'], usrA:['ユーザー獲得実績'] };   // 受託額・ユーザー獲得は PJ 行（第2階層）に入力
+  usrT:['ユーザー獲得目標'], usrA:['ユーザー獲得実績'], pubT:['記事掲載目標'], pubA:['記事掲載実績'] };   // 受託額・ユーザー獲得は PJ 行（第2階層）に入力
 /* KPI（27年度目標）：上部の KPI 欄に表示。目標値・判定条件はここで変更 */
 const KPI_DEF = {
   hongyoCategory: '本業連携',      // 本業受注件数を数える Category
+  prCategory: '広報PR',            // 記事掲載数を持つ Category（受託額の集計からは除外）
   areaTag: '①-1',                  // 提供エリア数：KPI列にこのタグを含むPJのAreaを数える（タグが無ければ全PJ）
   // 目標値の既定。KPIサマリ（C列：27年度目標）から読めた値で上書きする
-  target: { area: 4, hongyo: 5, sales: 20000000, users: null },   // エリア数 / 件数 / 受託額（円）/ ユーザー数
+  target: { area: 4, hongyo: 5, sales: 20000000, users: null, pubs: null },   // エリア数 / 件数 / 受託額（円）/ ユーザー数 / 記事掲載数
 };
 /* 担当者チップの色（名前ごとに固定で割り当て） */
 const OWNER_COLORS = ['#2563eb','#0d9488','#d97706','#7c3aed','#db2777','#059669','#4f46e5','#b45309','#0891b2','#be123c'];
@@ -412,6 +414,7 @@ function toTasks(res) {
     t.aT = toAmount(t.amtT) != null ? toAmount(t.amtT) * 1000 : null;   // 千円 → 円
     t.aA = toAmount(t.amtA) != null ? toAmount(t.amtA) * 1000 : null;
     t.uT = toAmount(t.usrT); t.uA = toAmount(t.usrA);
+    t.pT = toAmount(t.pubT); t.pA = toAmount(t.pubA);
     // 備考の「Sub: 〇〇」をサブ担当として分離（残りは備考に残す）
     const m = t.note.match(/Sub\s*[:：]\s*([^/／\n]+)/i);
     t.sub = m ? m[1].trim() : '';
@@ -635,7 +638,8 @@ function rowHtml(n, R, dw, W) {
   const period = n.s != null ? fmt(n.s) + ' – ' + fmt(n.e) : '日付未設定';
   const wbs = n.wbs && `<b>${esc(n.wbs)}</b>`;
   const amt = n.level === 2 ? [n.aT != null || n.aA != null ? '受託 ' + (n.aA != null ? man(n.aA) : '0') + '/' + (n.aT != null ? man(n.aT) : '—') : '',
-    n.uT != null || n.uA != null ? 'ユーザー ' + (n.uA || 0) + '/' + (n.uT != null ? n.uT : '—') + '人' : ''].filter(Boolean).join('  ·  ') : '';
+    n.uT != null || n.uA != null ? 'ユーザー ' + (n.uA || 0) + '/' + (n.uT != null ? n.uT : '—') + '人' : '',
+    n.pT != null || n.pA != null ? '記事 ' + (n.pA || 0) + '/' + (n.pT != null ? n.pT : '—') + '件' : ''].filter(Boolean).join('  ·  ') : '';
   const meta = (n.level === 3 || !hasKids ? [wbs, period, esc(n.status), n.sub && 'Sub ' + esc(n.sub)] : [wbs, period, n.done + '/' + n.total, amt, n.kpi && 'KPI ' + esc(n.kpi)])
     .filter(Boolean).join('  ·  ');
   let bar;
@@ -689,6 +693,7 @@ function kpiTargets() {
   if (r.hongyo != null) t.hongyo = r.hongyo;
   if (r.sales != null) t.sales = r.sales * 1000;
   if (r.users != null) t.users = r.users;
+  if (r.pubs != null) t.pubs = r.pubs;
   return t;
 }
 /* KPIタイル：2重メーター（外側＝見込、内側＝契約済。いずれも目標比） */
@@ -703,7 +708,8 @@ function kpiTile(k) {
       <text x="50" y="49" class="gp">${rate}</text>
     </svg>
     <div class="kx"><div class="kl"><b>${k.scope}</b>${k.label}</div>
-      <div class="kv2"><span class="kn">${k.value}</span><span class="ku">${k.unit}</span><span class="kt">/ 目標 ${k.targetLabel}</span></div>
+      <div class="kv2"><span class="kn">${k.value}</span><span class="ku">${k.unit}</span></div>
+      <div class="ks kt2">目標 ${k.targetLabel}</div>
       <div class="ks"><span class="dot" style="background:var(--ink)"></span>${k.allName} ${k.allLabel}</div>
       <div class="ks"><span class="dot" style="background:var(--accent)"></span>${k.doneName} ${k.doneLabel}</div></div></div>`;
 }
@@ -718,10 +724,12 @@ function renderKpis() {
   // 本業連携：本業受注件数
   const hon = pjs.filter((p) => p.category === H).length, honC = pjs.filter((p) => p.category === H && isContracted(p)).length;
   // 新領域：受託額（本業連携以外のPJ。外側＝PJ目標の積上げ、内側＝実績）
-  const shin = pjs.filter((p) => p.category !== H);
+  const shin = pjs.filter((p) => p.category !== H && p.category !== KPI_DEF.prCategory);
   const aT = sumBy(shin, 'aT'), aA = sumBy(shin, 'aA');
   // ユーザー獲得数（全PJ。外側＝PJ目標の積上げ、内側＝実績）
   const uT = sumBy(pjs, 'uT'), uA = sumBy(pjs, 'uA');
+  // 広報PR：記事掲載数（社内報・社外報などの合計。外側＝PJ目標の積上げ、内側＝実績）
+  const pT = sumBy(pjs, 'pT'), pA = sumBy(pjs, 'pA');
   const manNum = (n) => (Math.round(n / 1000) / 10).toLocaleString('ja-JP', { maximumFractionDigits: 1 });
   const num = (n) => Number(n || 0).toLocaleString('ja-JP');
   $('kpis').innerHTML = [
@@ -729,6 +737,7 @@ function renderKpis() {
     { scope: '本業連携', label: '本業受注件数', value: hon, unit: '件', target: T.hongyo, targetLabel: T.hongyo + '件', all: hon, done: honC, allName: '見込', doneName: '契約済', allLabel: hon + '件', doneLabel: honC + '件' },
     { scope: '新領域', label: '受託額', value: manNum(aA), unit: '万円', target: T.sales, targetLabel: man(T.sales), all: aT, done: aA, allName: 'PJ目標計', doneName: '実績', allLabel: man(aT), doneLabel: man(aA), rateVal: aA },
     { scope: '共通', label: 'ユーザー獲得数', value: num(uA), unit: '人', target: T.users, targetLabel: T.users != null ? num(T.users) + '人' : '未設定', all: uT, done: uA, allName: 'PJ目標計', doneName: '実績', allLabel: num(uT) + '人', doneLabel: num(uA) + '人', rateVal: uA },
+    { scope: '広報PR', label: '記事掲載数', value: num(pA), unit: '件', target: T.pubs, targetLabel: T.pubs != null ? num(T.pubs) + '件' : '未設定', all: pT, done: pA, allName: 'PJ目標計', doneName: '実績', allLabel: num(pT) + '件', doneLabel: num(pA) + '件', rateVal: pA },
   ].map(kpiTile).join('');
 }
 function renderStats() {
@@ -769,6 +778,7 @@ function openDetail(id) {
     const yen = (v) => (v != null ? man(v) : '—');
     kv.push(['受託額', '目標 ' + yen(n.aT) + '　/　実績 ' + yen(n.aA)]);
     kv.push(['ユーザー獲得', '目標 ' + (n.uT != null ? n.uT + '人' : '—') + '　/　実績 ' + (n.uA != null ? n.uA + '人' : '—')]);
+    if (n.pT != null || n.pA != null) kv.push(['記事掲載', '目標 ' + (n.pT != null ? n.pT + '件' : '—') + '　/　実績 ' + (n.pA != null ? n.pA + '件' : '—')]);
   }
   if (n.note && n.note !== n.issue) kv.push(['Note', esc(n.note)]);
   const il = issuesOf(n), self = il.length === 1 && il[0] === n;
