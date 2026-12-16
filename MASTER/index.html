@@ -179,6 +179,16 @@ a.txtbtn{text-decoration:none;display:inline-block}
 .tip .ti{white-space:pre-wrap;word-break:break-word}
 .tip .ti+.ti{margin-top:6px;padding-top:6px;border-top:1px solid var(--hair)}
 .tip .tw{font-weight:700;color:var(--ink2);margin-right:6px}
+/* LV2ホバー：プロジェクトのKPI */
+.tip.kt{max-width:min(380px,92vw);padding:12px 14px}
+.tip .kh{font-size:13px;font-weight:800;margin-bottom:2px}
+.tip .ki{padding:7px 0;border-top:1px solid var(--hair)}
+.tip .ki:first-of-type{border-top:0}
+.tip .ki b{display:block;font-size:11.5px;color:var(--ink)}
+.tip .ki .kd{display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--ink2);font-feature-settings:"tnum"}
+.tip .ki .kd .mb{flex:0 0 70px;height:4px;background:var(--hair);position:relative}
+.tip .ki .kd .mb i{position:absolute;left:0;top:0;bottom:0;background:var(--accent)}
+.tip .kf{margin-top:6px;padding-top:6px;border-top:1px solid var(--ink);font-size:11px;color:var(--mute)}
 .ct{position:relative;flex:0 0 auto}
 .br{position:absolute;top:50%;transform:translateY(-50%);min-width:3px}
 /* バー色：WIP以降（WIP / Close）は濃く、Open・Pending は薄く */
@@ -675,14 +685,48 @@ function showTip(el) {
   tip.innerHTML = `<div class="th">論点${self ? '' : '（' + list.length + '件）'}</div>`
     + list.slice(0, max).map((x) => issItem(x, !self)).join('')
     + (list.length > max ? `<div class="ti">ほか${list.length - max}件（クリックで詳細）</div>` : '');
-  tip.classList.add('open');
-  const r = el.getBoundingClientRect(), tw = tip.offsetWidth, th = tip.offsetHeight;
+  tip.classList.remove('kt'); tip.classList.add('open'); tip.dataset.for = 'iss' + n.id;
+  placeTip(el);
+}
+const hideTip = () => { const t = $('tip'); t.classList.remove('open', 'kt'); t.dataset.for = ''; };
+/* LV2（プロジェクト）行のホバー：このPJが目標とするKPIと目標・実績 */
+const KPI_NAMES = { '①-1': '提供エリア数', '①-2': 'ネイバーフッド人口カバー率', '②-1': '本業受注件数', '②-2': '受託額（新領域売上）' };
+function pjKpiItems(n) {
+  const tags = String(n.kpi || '').normalize('NFKC').split(/[\/／,、\s]+/).map((t) => t.trim()).filter(Boolean)
+    .map((t) => t.replace(/^1-/, '①-').replace(/^2-/, '②-'));
+  const has = (t) => tags.some((x) => x.startsWith(t));
+  const done = isContracted(n), pct = (a, t) => (t ? Math.min(100, Math.round(((a || 0) / t) * 100)) : null);
+  const row = (name, txt, p) => `<div class="ki"><b>${name}</b><div class="kd"><span>${txt}</span>${p != null ? `<span class="mb"><i style="width:${p}%"></i></span><span>${p}%</span>` : ''}</div></div>`;
+  const tv = (t, a, f) => '目標 ' + (t != null ? f(t) : '—') + '　実績 ' + (a != null ? f(a) : '—');
+  const out = [];
+  if (has('①-1')) out.push(row(KPI_NAMES['①-1'], 'エリア：' + esc(n.area || '—') + '（' + (done ? '契約済・計上' : '契約で計上') + '）'));
+  if (has('①-2')) out.push(row(KPI_NAMES['①-2'], 'MAU／昼間人口（ダッシュボードで計測）'));
+  if (has('②-1') || n.category === KPI_DEF.hongyoCategory) out.push(row(KPI_NAMES['②-1'], '1件として計上（' + (done ? '受注済' : '未受注') + '）'));
+  if (has('②-2') || n.aT != null || n.aA != null) {
+    if (n.aT != null || n.aA != null) out.push(row(KPI_NAMES['②-2'], tv(n.aT, n.aA, man), pct(n.aA, n.aT)));
+    else out.push(row(KPI_NAMES['②-2'], '目標未入力'));
+  }
+  if (n.uT != null || n.uA != null) out.push(row('ユーザー獲得数', tv(n.uT, n.uA, (v) => v.toLocaleString('ja-JP') + '人'), pct(n.uA, n.uT)));
+  if (has('記事掲載') || n.pT != null || n.pA != null) out.push(row('記事掲載数', tv(n.pT, n.pA, (v) => v + '件'), pct(n.pA, n.pT)));
+  return out;
+}
+function showKpiTip(el, n) {
+  const tip = $('tip');
+  if (tip.dataset.for === n.id && tip.classList.contains('open')) return;
+  const items = pjKpiItems(n);
+  tip.innerHTML = `<div class="th">このプロジェクトが目標とするKPI</div><div class="kh">${esc(n.name)}</div>`
+    + (items.length ? items.join('') : '<div class="ki">KPIの設定がありません（工程表のKPI列・目標列に入力）</div>')
+    + `<div class="kf">${esc(n.category || '')}${n.owner ? '　担当 ' + esc(n.owner) : ''}${n.category === KPI_DEF.prCategory ? '' : '　契約 ' + (isContracted(n) ? '済' : '未')}</div>`;
+  tip.classList.add('open', 'kt'); tip.dataset.for = n.id;
+  placeTip(el);
+}
+function placeTip(el) {
+  const tip = $('tip'), r = el.getBoundingClientRect(), tw = tip.offsetWidth, th = tip.offsetHeight;
   let x = r.right + 8, y = r.top - 4;
   if (x + tw > innerWidth - 8) x = Math.max(8, r.left - tw - 8);
   if (y + th > innerHeight - 8) y = Math.max(8, innerHeight - th - 8);
   tip.style.left = x + 'px'; tip.style.top = y + 'px';
 }
-const hideTip = () => $('tip').classList.remove('open');
 /* ================= KPI ================= */
 const isContracted = (p) => p.children.some((c) => /契約/.test(c.task || c.name || '') && c.sk === 'done');
 const sumBy = (arr, k) => arr.reduce((a, p) => a + (p[k] || 0), 0);
@@ -872,8 +916,14 @@ function bindUI() {
   $('onlyOverdue').onchange = (e) => { S.f.onlyOverdue = e.target.checked; render(); };
   $('btnClear').onclick = () => { S.f = newFilter(); $('q').value = ''; syncControls(); buildFilterOptions(); render(); };
   let tm; $('q').addEventListener('input', (e) => { clearTimeout(tm); tm = setTimeout(() => { S.f.q = e.target.value; render(); }, 200); });
-  $('chart').addEventListener('mouseover', (e) => { const ic = e.target.closest('.iss'); if (ic) showTip(ic); });
-  $('chart').addEventListener('mouseout', (e) => { if (e.target.closest('.iss')) hideTip(); });
+  // ホバー：論点アイコン→論点、LV2（プロジェクト）の名前欄→そのPJのKPI
+  $('chart').addEventListener('mouseover', (e) => {
+    const ic = e.target.closest('.iss'); if (ic) return showTip(ic);
+    const cl = e.target.closest('.row.l2 .cl');
+    if (cl) { const n = S.all.find((x) => x.id === cl.parentElement.dataset.id); if (n) return showKpiTip(cl, n); }
+    hideTip();
+  });
+  $('chart').addEventListener('mouseleave', hideTip);
   $('scroller').addEventListener('scroll', hideTip, { passive: true });
   $('chart').addEventListener('click', (e) => {
     const ic = e.target.closest('.iss'); if (ic) { hideTip(); return openDetail(ic.dataset.iss); }   // 論点アイコン→詳細
